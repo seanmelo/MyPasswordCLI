@@ -1,4 +1,3 @@
-# from cryptography.fernet import Fernet
 from vault import Vault
 
 
@@ -6,10 +5,9 @@ def welcome() -> None:
     print("Hello, Welcome to mypasswordcli")
 
 
-def main():
+def main() -> None:
     welcome()
-    # TODO: add json loading from local files and decryption
-    vault = Vault("vault.json")
+    vault = Vault()
     while True:
         choice = input(
             "Enter 1 to add a login, 2 to fetch a login, 3 to edit a login, 4 to delete a login, any other input to save and quit: "
@@ -27,7 +25,7 @@ def main():
                     print(f"Username: {username}")
                     print(f"Password: {password}")
                 except KeyError as e:
-                    print(e)
+                    print(f"Error: {e}")
             case "3":
                 name = input("Enter name of entry to edit: ")
                 try:
@@ -42,14 +40,14 @@ def main():
                     if new_password:
                         vault.edit_password(name, new_password)
                 except KeyError as e:
-                    print(e)
+                    print(f"Error: {e}")
 
             case "4":
                 name = input("Enter website name to delete: ")
                 try:
                     vault.remove_entry(name)
                 except KeyError as e:
-                    print(e)
+                    print(f"Error: {e}")
 
             case _:
                 vault.dump()

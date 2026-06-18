@@ -1,14 +1,40 @@
+import base64
 import json
 import os
+from getpass import getpass
+
+from cryptography.fernet import Fernet
+from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
 
 class Vault:
-    def __init__(self, filename):
+    def __init__(self, filename: str = "vault.bin") -> None:
         if os.path.exists(filename):
-            with open(filename, "r") as f:
-                self.table = json.load(f)
+            with open("salt.bin", "rb") as f:
+                self.salt = f.read()
+            key = self.derive_key(getpass("Enter password: "))
+            with open("vault.bin", "rb") as f:
+                raw = f.read()
+            self.fernet = Fernet(key)
+            self.table = json.loads(self.fernet.decrypt(raw))
         else:
+            self.salt = os.urandom(16)
+            with open("salt.bin", "wb") as f:
+                f.write(self.salt)
+            print("No vault found. Please create a master password to derive your key:")
+            key = self.derive_key(getpass("Enter password: "))
+            self.fernet = Fernet(key)
             self.table = {}
+
+    def derive_key(self, password) -> bytes:
+        kdf = Argon2id(
+            salt=self.salt,
+            length=32,
+            iterations=1,
+            lanes=4,
+            memory_cost=2**21,
+        )
+        return base64.urlsafe_b64encode(kdf.derive(password.encode()))
 
     def add_entry(self, name: str, username: str, password: str) -> None:
         if name in self.table:
@@ -34,12 +60,15 @@ class Vault:
         else:
             raise KeyError("Record not found.")
 
-    def get(self, name):
+    def get(self, name: str) -> tuple[str, str]:
+        print(f"table: {self.table}")
         if name in self.table:
             return self.table[name]["username"], self.table[name]["password"]
         else:
             raise KeyError("Record not found.")
 
-    def dump(self, filepath="vault.json"):
-        with open(filepath, "w") as f:
-            json.dump(self.table, f)
+    def dump(self, filepath: str = "vault.bin") -> None:
+        json_string = json.dumps(self.table)
+        raw = self.fernet.encrypt(json_string.encode())
+        with open(filepath, "wb") as f:
+            f.write(raw)
