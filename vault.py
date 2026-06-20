@@ -1,9 +1,10 @@
 import base64
 import json
 import os
+import sys
 from getpass import getpass
 
-from cryptography.fernet import Fernet
+from cryptography.fernet import Fernet, InvalidToken
 from cryptography.hazmat.primitives.kdf.argon2 import Argon2id
 
 
@@ -16,7 +17,12 @@ class Vault:
             with open("vault.bin", "rb") as f:
                 raw = f.read()
             self.fernet = Fernet(key)
-            self.table = json.loads(self.fernet.decrypt(raw))
+            try:
+                self.table = json.loads(self.fernet.decrypt(raw))
+            except InvalidToken:
+                print("Error: invalid token.")
+                sys.exit(1)
+
         else:
             self.salt = os.urandom(16)
             with open("salt.bin", "wb") as f:
@@ -61,7 +67,6 @@ class Vault:
             raise KeyError("Record not found.")
 
     def get(self, name: str) -> tuple[str, str]:
-        print(f"table: {self.table}")
         if name in self.table:
             return self.table[name]["username"], self.table[name]["password"]
         else:
